@@ -1,0 +1,161 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum GarmentCategory {
+  TOP
+  BOTTOM
+  DRESS
+  OUTERWEAR
+  SHOES
+  ACCESSORY
+}
+
+enum Season {
+  SPRING
+  SUMMER
+  AUTUMN
+  WINTER
+  ALL
+}
+
+enum GarmentStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum OutfitVisibility {
+  PRIVATE
+  PUBLISHED
+}
+
+model User {
+  id               String            @id @default(uuid()) @db.Uuid
+  email            String            @unique
+  passwordHash     String
+  displayName      String
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  refreshTokens    RefreshToken[]
+  garments         Garment[]
+  outfits          Outfit[]
+  garmentFavorites GarmentFavorite[]
+  outfitFavorites  OutfitFavorite[]
+}
+
+model RefreshToken {
+  id           String        @id @default(uuid()) @db.Uuid
+  userId       String        @db.Uuid
+  tokenHash    String        @unique
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?       @unique @db.Uuid
+  createdAt    DateTime      @default(now())
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  replacedBy   RefreshToken? @relation("RefreshTokenRotation", fields: [replacedById], references: [id], onDelete: SetNull)
+  replaces     RefreshToken? @relation("RefreshTokenRotation")
+
+  @@index([userId, revokedAt])
+}
+
+model Garment {
+  id         String           @id @default(uuid()) @db.Uuid
+  ownerId    String           @db.Uuid
+  name       String
+  category   GarmentCategory
+  brand      String?
+  size       String?
+  materials  String?
+  color      String?
+  style      String?
+  warmth     Int?
+  waterproof Boolean          @default(false)
+  description String?
+  season     Season
+  status     GarmentStatus   @default(ACTIVE)
+  available  Boolean          @default(true)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  owner      User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  photos     GarmentPhoto[]
+  outfitItems OutfitGarment[]
+  favorites  GarmentFavorite[]
+
+  @@index([ownerId, status, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([ownerId, category, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([ownerId, season, available, createdAt(sort: Desc), id(sort: Desc)])
+}
+
+model GarmentPhoto {
+  id        String   @id @default(uuid()) @db.Uuid
+  garmentId String   @db.Uuid
+  objectKey String
+  mimeType  String
+  sizeBytes Int
+  position  Int
+  createdAt DateTime @default(now())
+  garment   Garment  @relation(fields: [garmentId], references: [id], onDelete: Cascade)
+
+  @@unique([garmentId, objectKey])
+  @@unique([garmentId, position])
+  @@index([garmentId, position])
+}
+
+model Outfit {
+  id         String            @id @default(uuid()) @db.Uuid
+  ownerId    String            @db.Uuid
+  name       String
+  occasion   String?
+  visibility OutfitVisibility @default(PRIVATE)
+  shareId    String?           @unique
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+  owner      User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  items      OutfitGarment[]
+  favorites  OutfitFavorite[]
+
+  @@index([ownerId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([visibility, shareId])
+}
+
+model OutfitGarment {
+  outfitId  String  @db.Uuid
+  garmentId String  @db.Uuid
+  position  Int
+  outfit    Outfit  @relation(fields: [outfitId], references: [id], onDelete: Cascade)
+  garment   Garment @relation(fields: [garmentId], references: [id], onDelete: Restrict)
+
+  @@id([outfitId, garmentId])
+  @@unique([outfitId, position])
+  @@index([garmentId])
+}
+
+model GarmentFavorite {
+  userId    String   @db.Uuid
+  garmentId String   @db.Uuid
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  garment   Garment  @relation(fields: [garmentId], references: [id], onDelete: Cascade)
+
+  @@id([userId, garmentId])
+  @@index([userId, createdAt(sort: Desc), garmentId(sort: Desc)])
+  @@index([garmentId])
+}
+
+model OutfitFavorite {
+  userId    String   @db.Uuid
+  outfitId  String   @db.Uuid
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  outfit    Outfit   @relation(fields: [outfitId], references: [id], onDelete: Cascade)
+
+  @@id([userId, outfitId])
+  @@index([userId, createdAt(sort: Desc), outfitId(sort: Desc)])
+  @@index([outfitId])
+}

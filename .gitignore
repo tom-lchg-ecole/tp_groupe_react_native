@@ -1,0 +1,27 @@
+node_modules/
+.turbo/
+dist/
+build/
+.expo/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+*.tsbuildinfo
+
+# Expo / native tooling
+.idea/
+.vscode/
+ios/Pods/
+ios/build/
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+
+# Prisma
+prisma/*.db
+prisma/*.db-journal
+
+docs/design/
